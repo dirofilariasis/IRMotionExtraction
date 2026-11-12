@@ -117,10 +117,12 @@ if __name__ == "__main__":
         action="store_true",
         help="Verbose output",
     )
-   
-    configPath = current_dir + "/motion_extraction/config.json"
-    parser.set_defaults(**options)
 
+    options = {}
+    home_dir = Path.home()
+    configPath = home_dir + "irconfig.json"
+
+    parser.set_defaults(**options)
     args = parser.parse_args()
     saveConfig = False
 
@@ -140,21 +142,22 @@ if __name__ == "__main__":
         config.load_from_json(configPath)
         config.create_value("configPath", configPath)
         config.create_value("saveConfig", True)
-    else:
-        # collect arguments and update the config file
-        if args.input != None and args.input != options["input"]:
-            config.update_value("input", args.input)
-            config.update_value("saveConfig", True)
-        if args.output != None and args.output != options["output"]:
-            options["output"] = args.output
-            config.update_value("output", args.output)
-            config.update_value("saveConfig", True)
-        if args.verbose != options["verbose"]:
-            options["verbose"] = args.verbose
-            config.update_value("verbose", args.output)
-            config.update_value("saveConfig", True)
-        # Save config after parsing, if the user supplied one
-   
+
+    # collect arguments and update the config file
+    if args.input != None and args.input != options["input"]:
+        config.update_value("input", args.input)
+        config.update_value("saveConfig", True)
+
+    if args.output != None and args.output != options["output"]:            options["output"] = args.output
+        config.update_value("output", args.output)
+        config.update_value("saveConfig", True)
+    
+    if args.verbose != options["verbose"]:
+        options["verbose"] = args.verbose
+        config.update_value("verbose", args.output)
+        config.update_value("saveConfig", True)
+        
+    # Save config after parsing, if the user supplied one
     if saveConfig:
         config.save_to_json(configPath)
 

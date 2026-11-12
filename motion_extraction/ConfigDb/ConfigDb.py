@@ -20,59 +20,79 @@ class ConfigDb:
 
     def __init__(self) -> None:
         with self._instance_lock:
-            if getattr(self, "_initialized", False):
-                return
-
+            if ConfigDb._instance is not None:
+                raise RuntimeError("ConfigDb instance already exists")
+            
             self.values: Dict[str, Any] = {}
             self.callbacks: Dict[str, List[Callback]] = {}
-            self.file_path: Optional[Path] = None
+            self.file_path: Optional[Path] = Path.home() +  "/irconfig.json"
             self._lock = Lock()
             self._initialized = True
 
     @staticmethod
     def get_instance() -> "ConfigDb":
-        return ConfigDb()
+        if ConfigDb._instance == None:
+            raise RuntimeError("ConfigDb instance is not initialized")
+        else:
+            return ConfigDb._instance
 
+    # add a new key with a value, and an empty callback list
     def create_value(self, key: str, value: Any) -> None:
         with self._lock:
-            if key in self.values:
+            if  key in self.values:
                 raise KeyError(f"Configuration key already exists: {key}")
             self.values[key] = value
             self.callbacks.setdefault(key, [])
 
-    def remove_value(self, key: str) -> Any:
+    # check if a key exists in the configuration
+    def key_exists(self, key: str) -> bool:
+        with self._lock:
+            return key in self.values   
+
+    # remove a key and any callbacks
+    def remove_key(self, key: str) -> None:
         with self._lock:
             if key not in self.values:
                 raise KeyError(f"Configuration key does not exist: {key}")
-            value = self.values.pop(key)
+            self.values.pop(key)
             self.callbacks.pop(key, None)
-            return value
 
+    # if you update a key both the value will be set and any registered callback will be called
+    # if the key does not exist we create it plus an empty callback list 
     def update_value(self, key: str, value: Any) -> None:
         with self._lock:
-            if key not in self.values:
-                raise KeyError(f"Configuration key does not exist: {key}")
             self.values[key] = value
+            if key not in self.callbacks:
+                self.callbacks[key] = []
+
+            # process all registered callbacks 
             callbacks = tuple(self.callbacks.get(key, ()))
+            for callback in callbacks:
+                callback(key, value)
 
-        for callback in callbacks:
-            callback(key, value)
-
+    # if you add a callback to an empty key the key will be created with a None value
+    # when that value gets updated later the callback will be called with the new value
     def register_callback(self, key: str, callback: Callback) -> None:
         if not callable(callback):
             raise TypeError("callback must be callable")
 
+        # if value does not exist, create it empty to notify when updated
         with self._lock:
-            self.values.setdefault(key, None)
+            if key not in self.values:  
+                self.values[key] = None
+            # set the callback for this key
             self.callbacks.setdefault(key, []).append(callback)
 
     def load_from_json(self, path: ConfigPath) -> None:
         config_path = Path(path)
+        if not config_path.is_file():
+            raise TypeError("Config File does not exist: " + str(config_path))
+        
         with config_path.open("r", encoding="utf-8") as config_file:
             loaded_values = json.load(config_file)
 
         if not isinstance(loaded_values, dict):
-            raise ValueError("The JSON configuration must contain an object")
+            raise ValueError("The JSON configuration file must contain an object")
 
         with self._lock:
             for key in self.callbacks:
