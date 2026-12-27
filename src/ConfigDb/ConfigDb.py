@@ -12,37 +12,39 @@ class ConfigDb:
     _instance: Optional["ConfigDb"] = None
     _instance_lock = Lock()
 
-    def __new__(cls) -> "ConfigDb":
+    def __new__(cls, filepath: str | Path | None = None) -> "ConfigDb":
         with cls._instance_lock:
             if cls._instance is None:
                 cls._instance = super().__new__(cls)
             return cls._instance
 
-    def __init__(self) -> None:
+    def __init__(self, filepath: str | Path | None = None) -> None:
         with self._instance_lock:
-            if ConfigDb._instance is not None:
-                raise RuntimeError("ConfigDb instance already exists")
-            
+            if getattr(self, "_initialized", False):
+                return
+
             self.values: Dict[str, Any] = {}
             self.callbacks: Dict[str, List[Callback]] = {}
-            self.file_path: Optional[Path] = Path.home() +  "/irconfig.json"
+            if filepath is not None:
+                self.file_path = Path(filepath)
+            else:
+                self.file_path: Optional[Path] = Path.home() / "config.json"
             self._lock = Lock()
             self._initialized = True
 
     @staticmethod
     def get_instance() -> "ConfigDb":
-        if ConfigDb._instance == None:
-            raise RuntimeError("ConfigDb instance is not initialized")
-        else:
-            return ConfigDb._instance
+        return ConfigDb()
 
     # add a new key with a value, and an empty callback list
     def create_value(self, key: str, value: Any) -> None:
         with self._lock:
+            # if it exists then we update it, otherwise we create it with an empty callback list
             if  key in self.values:
-                raise KeyError(f"Configuration key already exists: {key}")
-            self.values[key] = value
-            self.callbacks.setdefault(key, [])
+                self.update_value(key, value)
+            else:
+                self.values[key] = value
+                self.callbacks.setdefault(key, [])
 
     # check if a key exists in the configuration
     def key_exists(self, key: str) -> bool:
@@ -116,3 +118,7 @@ class ConfigDb:
 
         with self._lock:
             self.file_path = config_path
+
+    def set_config_file_path(self, path: ConfigPath) -> None:
+        with self._lock:
+            self.file_path = Path(path)     

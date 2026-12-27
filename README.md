@@ -1,21 +1,20 @@
 # IRMotionExtraction
 An IR camera designed to detect motion in blood vessels 
 
-## Configuration database
+## Video display
 
-`ConfigDb` provides a shared in-memory configuration dictionary with JSON
-persistence and per-key update callbacks:
+`VideoDisp` provides a fullscreen Tkinter video panel and MP4 recording:
 
 ```python
-from motion_extraction.ConfigDb import ConfigDb
+from VideoDisp import BGRFrame, VideoDisp
 
-config = ConfigDb.get_instance()
-config.load_from_json("motion_extraction/configs/defaults.json")
-config.register_callback("input", lambda key, value: print(key, value))
-config.update_value("input", 1)
-config.save_to_json()
+display = VideoDisp.get_ref()
+display.Start()
+display.display_bgr_frame(BGRFrame(frame))
 ```
 
-Use `create_value(key, value)` to add a new key and `remove_value(key)` to
-remove one. Updating or removing a missing key raises `KeyError`. Callbacks are
-invoked as `callback(key, new_value)` after an update.
+The display settings (`disp_brightness`, `mask_threashold`, and
+`brightness_boost`) are stored in `~/.VideoDisp.cfg`. Use
+`display.start_recording()` and `display.stop_recording()` to control recording
+programmatically; the Record button starts a new timestamped MP4 file each
+time recording resumes. The host Python installation must include Tkinter.

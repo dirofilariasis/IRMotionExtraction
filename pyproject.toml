@@ -7,5 +7,9 @@ name = "ir-motion-extraction"
 version = "0.1.0"
 dependencies = [
     "ConfigDb @ git+https://github.com/scoleman-hdri/ConfigDb.git@main",
+    "opencv-python-headless>=4.8",
 ]
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
